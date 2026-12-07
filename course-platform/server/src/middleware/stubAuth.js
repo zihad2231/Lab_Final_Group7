@@ -1,17 +1,31 @@
-import User from "../models/User.js";
+import jwt from "jsonwebtoken";
+import { pool } from "../config/db.js";
 
-// STUB LOGIN: header e "x-user-id" pathaw (seed er user _id).
-// Member 1 real login/JWT merge korle ONLY ei file ta replace hobe.
-// Sobai req.user use korbe: { _id, name, email, role }
+// Real auth: Authorization: Bearer <token>
+// req.user = { _id, name, email, role } (stub er moto same shape)
 export const auth = async (req, res, next) => {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith("Bearer ")) {
+    return res.status(401).json({ message: "Not authenticated" });
+  }
+
   try {
-    const id = req.headers["x-user-id"];
-    if (!id) return res.status(401).json({ message: "x-user-id header missing (stub login)" });
-    const user = await User.findById(id).select("-password");
+    const token = header.split(" ")[1];
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+
+    const { rows } = await pool.query(
+      "SELECT id, name, email, role FROM users WHERE id = $1",
+      [payload.id]
+    );
+    const user = rows[0];
     if (!user) return res.status(401).json({ message: "User not found" });
-    req.user = user;
+
+    req.user = { _id: user.id, name: user.name, email: user.email, role: user.role };
     next();
   } catch (err) {
-    res.status(401).json({ message: "Invalid user id" });
+    if (err.name === "TokenExpiredError") {
+      return res.status(401).json({ message: "Session expired, please login again" });
+    }
+    res.status(401).json({ message: "Invalid token" });
   }
 };
