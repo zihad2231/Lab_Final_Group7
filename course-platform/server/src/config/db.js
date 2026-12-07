@@ -4,9 +4,7 @@ const { Pool } = pg;
 
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL?.includes("localhost")
-    ? false
-    : { rejectUnauthorized: false },
+  ssl: { rejectUnauthorized: false },
 });
 
 export const ensureSchema = async () => {
@@ -14,7 +12,7 @@ export const ensureSchema = async () => {
     CREATE TABLE IF NOT EXISTS users (
       id SERIAL PRIMARY KEY,
       name TEXT NOT NULL,
-      email TEXT UNIQUE NOT NULL,
+      email TEXT NOT NULL UNIQUE,
       password TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('admin', 'instructor', 'student'))
     );
@@ -32,7 +30,7 @@ export const ensureSchema = async () => {
       course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
       title TEXT NOT NULL,
       position INTEGER NOT NULL CHECK (position >= 1),
-      CONSTRAINT uq_lessons_course_pos UNIQUE (course_id, position) DEFERRABLE INITIALLY DEFERRED
+      UNIQUE (course_id, position)
     );
 
     CREATE TABLE IF NOT EXISTS enrollments (
@@ -55,7 +53,10 @@ export const ensureSchema = async () => {
 };
 
 export const connectDB = async () => {
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL is not defined in .env");
+  }
   await pool.query("SELECT 1");
   await ensureSchema();
-  console.log("PostgreSQL (Neon) connected and schema ready");
+  console.log("PostgreSQL (NeonDB) connected");
 };

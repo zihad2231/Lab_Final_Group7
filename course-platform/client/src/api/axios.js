@@ -1,25 +1,28 @@
 import axios from "axios";
 
-export const STUB_USER_STORAGE_KEY = "course_platform_user_id";
-export const TOKEN_STORAGE_KEY = "course_platform_token";
-
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api",
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_STORAGE_KEY);
-  const stubUserId = localStorage.getItem(STUB_USER_STORAGE_KEY);
-
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  if (stubUserId) {
-    config.headers["x-user-id"] = stubUserId;
-  }
-
+  const token = localStorage.getItem("token");
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
+
+// token expire hole (401) auto logout
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    const isLoginCall = err.config?.url?.includes("/auth/login");
+    if (err.response?.status === 401 && !isLoginCall && localStorage.getItem("token")) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      window.location.href = "/login";
+    }
+    return Promise.reject(err);
+  }
+);
 
 export const getErrorMessage = (err, fallback = "Request failed") => {
   if (err?.response?.data?.message) {

@@ -1,59 +1,50 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { STUB_USER_STORAGE_KEY, TOKEN_STORAGE_KEY, getErrorMessage } from "../api/axios";
-import { fetchStubUsers } from "../api/courses.api";
 
-const AuthContext = createContext(null);
+const AuthContext = createContext();
+export const useAuth = () => useContext(AuthContext);
 
-export const AuthProvider = ({ children }) => {
-  const [stubUserId, setStubUserId] = useState(
-    () => localStorage.getItem(STUB_USER_STORAGE_KEY) || ""
-  );
-  const [stubUsers, setStubUsers] = useState([]);
-  const [serverError, setServerError] = useState("");
+// JWT er exp (seconds) ke ms e convert
+const getExpiry = (token) => {
+  try {
+    return JSON.parse(atob(token.split(".")[1])).exp * 1000;
+  } catch {
+    return 0;
+  }
+};
 
-  useEffect(() => {
-    let active = true;
-    fetchStubUsers()
-      .then((users) => {
-        if (!active) return;
-        setStubUsers(users);
-        setServerError("");
-      })
-      .catch((err) => {
-        if (!active) return;
-        setServerError(getErrorMessage(err, "Backend server is unreachable"));
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+export function AuthProvider({ children }) {
+  const [token, setToken] = useState(() => localStorage.getItem("token"));
+  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("user")));
 
-  const setStubUser = (id) => {
-    const trimmed = id.trim();
-    if (trimmed) {
-      localStorage.setItem(STUB_USER_STORAGE_KEY, trimmed);
-    } else {
-      localStorage.removeItem(STUB_USER_STORAGE_KEY);
-    }
-    setStubUserId(trimmed);
+  const login = (token, user) => {
+    localStorage.setItem("token", token);
+    localStorage.setItem("user", JSON.stringify(user));
+    setToken(token);
+    setUser(user);
   };
 
-  const currentUser = stubUsers.find((u) => u._id === stubUserId) || null;
+  const logout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    setToken(null);
+    setUser(null);
+  };
+
+  // 30 minute shesh hole auto logout
+  useEffect(() => {
+    if (!token) return;
+    const remaining = getExpiry(token) - Date.now();
+    if (remaining <= 0) {
+      logout();
+      return;
+    }
+    const timer = setTimeout(logout, remaining);
+    return () => clearTimeout(timer);
+  }, [token]);
 
   return (
-    <AuthContext.Provider
-      value={{
-        stubUserId,
-        stubUsers,
-        currentUser,
-        serverError,
-        setStubUser,
-        isAuthenticated: Boolean(stubUserId || localStorage.getItem(TOKEN_STORAGE_KEY)),
-      }}
-    >
+    <AuthContext.Provider value={{ user, token, login, logout }}>
       {children}
     </AuthContext.Provider>
   );
-};
-
-export const useAuth = () => useContext(AuthContext);
+}

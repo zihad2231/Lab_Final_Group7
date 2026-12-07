@@ -13,7 +13,7 @@ import LessonList from "../components/LessonList";
 
 export default function CourseDetailPage() {
   const { id } = useParams();
-  const { isAuthenticated, stubUserId } = useAuth();
+  const { user } = useAuth();
   const [course, setCourse] = useState(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -25,7 +25,7 @@ export default function CourseDetailPage() {
   const [lessonPosition, setLessonPosition] = useState(1);
 
   const loadCourse = async () => {
-    if (!isAuthenticated) return;
+    if (!user) return;
     setLoading(true);
     setError("");
     try {
@@ -43,13 +43,15 @@ export default function CourseDetailPage() {
   useEffect(() => {
     setFeedback("");
     loadCourse();
-  }, [id, isAuthenticated, stubUserId]);
+  }, [id, user]);
 
   const isOwner =
     course &&
-    stubUserId &&
+    user &&
     course.instructor &&
-    course.instructor._id === stubUserId;
+    String(course.instructor._id) === String(user._id);
+
+  const backPath = user?.role === "instructor" ? "/instructor" : "/student";
 
   const handleAddLesson = async (e) => {
     e.preventDefault();
@@ -62,7 +64,9 @@ export default function CourseDetailPage() {
         position: Number(lessonPosition),
       });
       setLessonTitle("");
-      setFeedback("Lesson added. Any existing lessons at or after that position shifted down by 1.");
+      setFeedback(
+        "Lesson added. Any existing lessons at or after that position shifted down by 1."
+      );
       await loadCourse();
     } catch (err) {
       setError(getErrorMessage(err, "Failed to add lesson"));
@@ -122,19 +126,11 @@ export default function CourseDetailPage() {
     }
   };
 
-  if (!isAuthenticated) {
-    return (
-      <div className="card muted">
-        Please select a stub user (or enter an <code>x-user-id</code>) in the navbar first.
-      </div>
-    );
-  }
-
   return (
     <div className="stack">
       <div>
-        <Link to="/" className="muted">
-          &larr; Back to Courses
+        <Link to={backPath} className="muted">
+          &larr; Back to {user?.role === "instructor" ? "Instructor Studio" : "Courses"}
         </Link>
       </div>
 
@@ -182,8 +178,8 @@ export default function CourseDetailPage() {
 
           {isOwner && (
             <div className="card">
-              <h2 style={{ margin: "0 0 8px", fontSize: "1.1rem" }}>Add Lesson</h2>
-              <p className="muted" style={{ margin: "0 0 12px", fontSize: "0.85rem" }}>
+              <h3 style={{ margin: "0 0 6px" }}>Add Lesson</h3>
+              <p className="muted" style={{ margin: "0 0 12px" }}>
                 Adding a lesson at an existing position automatically pushes later lessons down by 1.
               </p>
               <form className="row" onSubmit={handleAddLesson}>
@@ -206,7 +202,7 @@ export default function CourseDetailPage() {
                   onChange={(e) => setLessonTitle(e.target.value)}
                   required
                 />
-                <button type="submit" className="btn btn-primary" disabled={busy}>
+                <button type="submit" className="btn btn-accent" disabled={busy}>
                   Add Lesson
                 </button>
               </form>
@@ -214,9 +210,7 @@ export default function CourseDetailPage() {
           )}
 
           <div className="card stack">
-            <h2 style={{ margin: 0, fontSize: "1.15rem" }}>
-              Lessons ({course.lessons?.length || 0})
-            </h2>
+            <h3 style={{ margin: 0 }}>Lessons ({course.lessons?.length || 0})</h3>
             <LessonList
               lessons={course.lessons}
               canManage={Boolean(isOwner)}

@@ -11,7 +11,7 @@ import { useAuth } from "../context/AuthContext";
 import CourseCard from "../components/CourseCard";
 
 export default function InstructorDashboardPage() {
-  const { isAuthenticated, stubUserId } = useAuth();
+  const { user } = useAuth();
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -28,7 +28,7 @@ export default function InstructorDashboardPage() {
   const [editDescription, setEditDescription] = useState("");
 
   const loadMyCourses = async () => {
-    if (!isAuthenticated) return;
+    if (!user) return;
     setLoading(true);
     setError("");
     try {
@@ -45,7 +45,7 @@ export default function InstructorDashboardPage() {
     setFeedback("");
     setEditingCourse(null);
     loadMyCourses();
-  }, [isAuthenticated, stubUserId]);
+  }, [user]);
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -129,24 +129,13 @@ export default function InstructorDashboardPage() {
     }
   };
 
-  if (!isAuthenticated) {
-    return (
-      <div className="card">
-        <p className="muted" style={{ margin: 0 }}>
-          Select an instructor in the navbar (or paste an instructor <code>x-user-id</code>) to
-          access Instructor Studio.
-        </p>
-      </div>
-    );
-  }
-
   return (
     <div className="stack">
-      <div>
-        <h1 style={{ margin: 0, fontSize: "1.5rem" }}>Instructor Studio</h1>
-        <p className="muted" style={{ margin: "4px 0 0" }}>
-          Create and manage your courses, reorder lessons, and publish (requires 3+ lessons;
-          cannot unpublish if students are enrolled).
+      <div className="workspace-card">
+        <h2>Instructor Studio</h2>
+        <p>
+          Create and manage your courses, add lessons with positions, and publish (requires 3+
+          lessons; cannot unpublish while students are enrolled).
         </p>
       </div>
 
@@ -154,7 +143,7 @@ export default function InstructorDashboardPage() {
       {feedback && <div className="alert alert-success">{feedback}</div>}
 
       <div className="card">
-        <h2 style={{ margin: "0 0 12px", fontSize: "1.1rem" }}>Create New Course</h2>
+        <h3 style={{ margin: "0 0 12px" }}>Create New Course</h3>
         <form className="stack" style={{ gap: "12px" }} onSubmit={handleCreate}>
           <div>
             <label className="label" htmlFor="course-title">
@@ -183,7 +172,7 @@ export default function InstructorDashboardPage() {
             />
           </div>
           <div>
-            <button type="submit" className="btn btn-primary" disabled={busy}>
+            <button type="submit" className="btn btn-accent" disabled={busy}>
               {busy ? "Working..." : "Create Course"}
             </button>
           </div>
@@ -192,9 +181,7 @@ export default function InstructorDashboardPage() {
 
       {editingCourse && (
         <div className="card" style={{ borderColor: "var(--primary)" }}>
-          <h2 style={{ margin: "0 0 12px", fontSize: "1.1rem" }}>
-            Edit Course: {editingCourse.title}
-          </h2>
+          <h3 style={{ margin: "0 0 12px" }}>Edit Course: {editingCourse.title}</h3>
           <form className="stack" style={{ gap: "12px" }} onSubmit={handleUpdate}>
             <div>
               <label className="label">Course Title</label>
@@ -215,7 +202,7 @@ export default function InstructorDashboardPage() {
               />
             </div>
             <div className="row">
-              <button type="submit" className="btn btn-primary" disabled={busy}>
+              <button type="submit" className="btn btn-accent" disabled={busy}>
                 Save Changes
               </button>
               <button
@@ -232,12 +219,10 @@ export default function InstructorDashboardPage() {
       )}
 
       <div className="stack" style={{ gap: "12px" }}>
-        <h2 style={{ margin: 0, fontSize: "1.2rem" }}>My Courses</h2>
+        <h3 style={{ margin: 0 }}>My Courses</h3>
         {loading && <p className="muted">Loading your courses...</p>}
         {!loading && courses.length === 0 && (
-          <div className="card muted">
-            You have no courses yet (or the active user is not an instructor).
-          </div>
+          <div className="card muted">You have not created any courses yet.</div>
         )}
         <div className="grid">
           {courses.map((course) => (

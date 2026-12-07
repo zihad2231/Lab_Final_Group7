@@ -1,10 +1,5 @@
 import api from "./axios";
 
-export const fetchStubUsers = async () => {
-  const { data } = await api.get("/courses/stub-users");
-  return data;
-};
-
 export const fetchCourses = async (params = {}) => {
   const { data } = await api.get("/courses", { params });
   return data;
