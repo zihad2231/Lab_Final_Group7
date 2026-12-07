@@ -1,6 +1,18 @@
 import { Router } from "express";
+import { auth } from "../middleware/stubAuth.js";
+import { allowRoles } from "../middleware/roles.js";
+import {
+  getLessonsByCourse,
+  createLesson,
+  updateLesson,
+  deleteLesson,
+} from "../controllers/lesson.controller.js";
+
 const router = Router();
 
-// TODO: lessons routes
+router.get("/", auth, getLessonsByCourse);
+router.post("/", auth, allowRoles("instructor"), createLesson);
+router.put("/:id", auth, allowRoles("instructor"), updateLesson);
+router.delete("/:id", auth, allowRoles("instructor"), deleteLesson);
 
 export default router;

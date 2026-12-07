@@ -1,6 +1,8 @@
 import axios from "axios";
 
-const api = axios.create({ baseURL: import.meta.env.VITE_API_URL });
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || "/api",
+});
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
@@ -21,5 +23,15 @@ api.interceptors.response.use(
     return Promise.reject(err);
   }
 );
+
+export const getErrorMessage = (err, fallback = "Request failed") => {
+  if (err?.response?.data?.message) {
+    return err.response.data.message;
+  }
+  if (!err?.response || (err.response.status >= 500 && !err.response.data)) {
+    return "Cannot reach backend server (http://localhost:5000). Make sure the server is running.";
+  }
+  return fallback;
+};
 
 export default api;

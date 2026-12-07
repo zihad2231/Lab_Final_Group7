@@ -1,35 +1,18 @@
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
-import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AuthProvider } from "./context/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
+import Navbar from "./components/Navbar";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import CoursesPage from "./pages/CoursesPage";
+import InstructorDashboardPage from "./pages/InstructorDashboardPage";
+import CourseDetailPage from "./pages/CourseDetailPage";
 
-function DashboardShell({ title, subtitle }) {
-  const { user, logout } = useAuth();
-
+function AppShell({ children }) {
   return (
     <div className="app-shell">
-      <header className="navbar">
-        <div className="navbar-brand">
-          <span className="navbar-logo">CP</span>
-          <span>Course Platform</span>
-        </div>
-        <div className="navbar-right">
-          <div className="user-pill">
-            <span>{user?.name}</span>
-            <span className="role-tag">{user?.role}</span>
-          </div>
-          <button className="btn-outline" type="button" onClick={logout}>
-            Logout
-          </button>
-        </div>
-      </header>
-      <main className="dashboard-main">
-        <div className="workspace-card">
-          <h2>{title}</h2>
-          <p>{subtitle}</p>
-        </div>
-      </main>
+      <Navbar />
+      <main className="dashboard-main">{children}</main>
     </div>
   );
 }
@@ -41,7 +24,11 @@ function ForbiddenPage() {
         <span className="status-code">403 Forbidden</span>
         <h2 className="auth-title">Access denied</h2>
         <p className="auth-subtitle">You do not have permission to view this page.</p>
-        <Link to="/login" className="btn-primary" style={{ display: "inline-block", textDecoration: "none" }}>
+        <Link
+          to="/login"
+          className="btn-primary"
+          style={{ display: "inline-block", textDecoration: "none" }}
+        >
           Back to Login
         </Link>
       </div>
@@ -61,10 +48,9 @@ export default function App() {
             path="/student"
             element={
               <ProtectedRoute role="student">
-                <DashboardShell
-                  title="Student Dashboard"
-                  subtitle="Student pages (Member 2 er kaj)"
-                />
+                <AppShell>
+                  <CoursesPage />
+                </AppShell>
               </ProtectedRoute>
             }
           />
@@ -72,10 +58,19 @@ export default function App() {
             path="/instructor"
             element={
               <ProtectedRoute role="instructor">
-                <DashboardShell
-                  title="Instructor Dashboard"
-                  subtitle="Instructor pages (Member 2 er kaj)"
-                />
+                <AppShell>
+                  <InstructorDashboardPage />
+                </AppShell>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/courses/:id"
+            element={
+              <ProtectedRoute>
+                <AppShell>
+                  <CourseDetailPage />
+                </AppShell>
               </ProtectedRoute>
             }
           />
