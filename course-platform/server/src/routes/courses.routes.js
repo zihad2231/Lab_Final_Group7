@@ -2,7 +2,6 @@ import { Router } from "express";
 import { auth } from "../middleware/stubAuth.js";
 import { allowRoles } from "../middleware/roles.js";
 import {
-  getStubUsers,
   getCourses,
   getCourse,
   createCourse,
@@ -14,7 +13,6 @@ import { getLessonsByCourse, createLesson } from "../controllers/lesson.controll
 
 const router = Router();
 
-router.get("/stub-users", getStubUsers);
 router.get("/", auth, getCourses);
 router.get("/:id", auth, getCourse);
 router.post("/", auth, allowRoles("instructor"), createCourse);

@@ -25,7 +25,8 @@ export const listLessonsForCourse = async (courseId, user) => {
     throw createHttpError(404, "Course not found");
   }
 
-  const isOwner = Number(course.instructor_id) === Number(user.id);
+  const userId = Number(user.id ?? user._id);
+  const isOwner = Number(course.instructor_id) === userId;
   if (!course.published && user.role !== "admin" && !isOwner) {
     throw createHttpError(403, "Forbidden: course is not published");
   }
@@ -49,7 +50,6 @@ export const addLesson = async (courseId, data, userId) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query("SET CONSTRAINTS uq_lessons_course_pos DEFERRED");
 
     const { rows: existing } = await client.query(
       "SELECT id FROM lessons WHERE course_id = $1 AND position = $2",
@@ -57,10 +57,17 @@ export const addLesson = async (courseId, data, userId) => {
     );
 
     if (existing.length > 0) {
-      await client.query(
-        "UPDATE lessons SET position = position + 1 WHERE course_id = $1 AND position >= $2",
+      // Shift in DESC position order so unique (course_id, position) never collides mid-update
+      const { rows: toShift } = await client.query(
+        "SELECT id, position FROM lessons WHERE course_id = $1 AND position >= $2 ORDER BY position DESC",
         [course.id, pos]
       );
+      for (const item of toShift) {
+        await client.query("UPDATE lessons SET position = $1 WHERE id = $2", [
+          item.position + 1,
+          item.id,
+        ]);
+      }
     }
 
     const { rows } = await client.query(
@@ -108,7 +115,6 @@ export const updateLesson = async (lessonId, data, userId) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query("SET CONSTRAINTS uq_lessons_course_pos DEFERRED");
 
     if (nextPos !== oldPos) {
       const { rows: conflict } = await client.query(
@@ -117,24 +123,46 @@ export const updateLesson = async (lessonId, data, userId) => {
       );
 
       if (conflict.length > 0) {
+        const { rows: maxRows } = await client.query(
+          "SELECT COALESCE(MAX(position), 0)::int AS max_pos FROM lessons WHERE course_id = $1",
+          [lesson.course_id]
+        );
+        const tempPos = Math.max(maxRows[0].max_pos, nextPos) + 2;
+        await client.query("UPDATE lessons SET position = $1 WHERE id = $2", [
+          tempPos,
+          lesson.id,
+        ]);
+
         if (nextPos < oldPos) {
-          await client.query(
+          const { rows: toShiftDown } = await client.query(
             `
-            UPDATE lessons
-            SET position = position + 1
+            SELECT id, position FROM lessons
             WHERE course_id = $1 AND id <> $2 AND position >= $3 AND position < $4
+            ORDER BY position DESC
             `,
             [lesson.course_id, lesson.id, nextPos, oldPos]
           );
+          for (const item of toShiftDown) {
+            await client.query("UPDATE lessons SET position = $1 WHERE id = $2", [
+              item.position + 1,
+              item.id,
+            ]);
+          }
         } else {
-          await client.query(
+          const { rows: toShiftUp } = await client.query(
             `
-            UPDATE lessons
-            SET position = position - 1
+            SELECT id, position FROM lessons
             WHERE course_id = $1 AND id <> $2 AND position > $3 AND position <= $4
+            ORDER BY position ASC
             `,
             [lesson.course_id, lesson.id, oldPos, nextPos]
           );
+          for (const item of toShiftUp) {
+            await client.query("UPDATE lessons SET position = $1 WHERE id = $2", [
+              item.position - 1,
+              item.id,
+            ]);
+          }
         }
       }
     }
@@ -186,13 +214,19 @@ export const deleteLesson = async (lessonId, userId) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query("SET CONSTRAINTS uq_lessons_course_pos DEFERRED");
 
     await client.query("DELETE FROM lessons WHERE id = $1", [lesson.id]);
-    await client.query(
-      "UPDATE lessons SET position = position - 1 WHERE course_id = $1 AND position > $2",
+
+    const { rows: laterLessons } = await client.query(
+      "SELECT id, position FROM lessons WHERE course_id = $1 AND position > $2 ORDER BY position ASC",
       [course.id, lesson.position]
     );
+    for (const item of laterLessons) {
+      await client.query("UPDATE lessons SET position = $1 WHERE id = $2", [
+        item.position - 1,
+        item.id,
+      ]);
+    }
 
     await client.query("COMMIT");
     return { message: "Lesson deleted successfully" };

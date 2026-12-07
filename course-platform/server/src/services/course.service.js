@@ -43,21 +43,15 @@ export const ensureCourseOwner = async (courseId, userId) => {
   return course;
 };
 
-export const listStubUsers = async () => {
-  const { rows } = await pool.query(
-    "SELECT id, name, email, role FROM users ORDER BY role ASC, id ASC"
-  );
-  return rows.map((u) => ({ ...u, _id: String(u.id) }));
-};
-
 export const listCourses = async (user, query = {}) => {
+  const userId = Number(user.id ?? user._id);
   const params = [];
   let whereClause = "";
 
   if (user.role === "student") {
     whereClause = "WHERE c.published = TRUE";
   } else if (user.role === "instructor") {
-    params.push(Number(user.id));
+    params.push(userId);
     if (query.mine === "true") {
       whereClause = "WHERE c.instructor_id = $1";
     } else {
@@ -120,7 +114,8 @@ export const getCourseById = async (courseId, user) => {
     throw createHttpError(404, "Course not found");
   }
 
-  const isOwner = Number(course.instructor_id) === Number(user.id);
+  const userId = Number(user.id ?? user._id);
+  const isOwner = Number(course.instructor_id) === userId;
   if (!course.published && user.role !== "admin" && !isOwner) {
     throw createHttpError(403, "Forbidden: course is not published");
   }

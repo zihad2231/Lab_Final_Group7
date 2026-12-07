@@ -5,15 +5,6 @@ const handleError = (res, err) => {
   return res.status(status).json({ message: err.message || "Internal server error" });
 };
 
-export const getStubUsers = async (req, res) => {
-  try {
-    const users = await courseService.listStubUsers();
-    res.json(users);
-  } catch (err) {
-    handleError(res, err);
-  }
-};
-
 export const getCourses = async (req, res) => {
   try {
     const courses = await courseService.listCourses(req.user, req.query);
