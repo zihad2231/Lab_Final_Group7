@@ -1,76 +1,106 @@
 import "dotenv/config";
 import bcrypt from "bcryptjs";
-import mongoose from "mongoose";
-import { connectDB } from "../config/db.js";
-import User from "../models/User.js";
-import Course from "../models/Course.js";
-import Lesson from "../models/Lesson.js";
-import Enrollment from "../models/Enrollment.js";
-import LessonProgress from "../models/LessonProgress.js";
+import { pool, connectDB } from "../config/db.js";
 
 const PASSWORD = "Password1"; // sobar password (min 8, letter + number)
 
 const seed = async () => {
   await connectDB();
 
-  await Promise.all([
-    User.deleteMany(), Course.deleteMany(), Lesson.deleteMany(),
-    Enrollment.deleteMany(), LessonProgress.deleteMany(),
-  ]);
+  await pool.query(
+    "TRUNCATE TABLE lesson_progress, enrollments, lessons, courses, users RESTART IDENTITY CASCADE"
+  );
 
   const hashed = await bcrypt.hash(PASSWORD, 10);
 
   // Users: 1 admin, 2 instructors, 3 students
-  const [admin, inst1, inst2, stu1, stu2, stu3] = await User.insertMany([
-    { name: "Admin User",     email: "admin@example.com",       password: hashed, role: "admin" },
-    { name: "Instructor One", email: "instructor1@example.com", password: hashed, role: "instructor" },
-    { name: "Instructor Two", email: "instructor2@example.com", password: hashed, role: "instructor" },
-    { name: "Student One",    email: "student1@example.com",    password: hashed, role: "student" },
-    { name: "Student Two",    email: "student2@example.com",    password: hashed, role: "student" },
-    { name: "Student Three",  email: "student3@example.com",    password: hashed, role: "student" },
-  ]);
+  const userRows = [
+    ["Admin User", "admin@example.com", hashed, "admin"],
+    ["Instructor One", "instructor1@example.com", hashed, "instructor"],
+    ["Instructor Two", "instructor2@example.com", hashed, "instructor"],
+    ["Student One", "student1@example.com", hashed, "student"],
+    ["Student Two", "student2@example.com", hashed, "student"],
+    ["Student Three", "student3@example.com", hashed, "student"],
+  ];
+
+  const insertedUsers = [];
+  for (const [name, email, password, role] of userRows) {
+    const { rows } = await pool.query(
+      "INSERT INTO users (name, email, password, role) VALUES ($1, $2, $3, $4) RETURNING id, name, email, role",
+      [name, email, password, role]
+    );
+    insertedUsers.push(rows[0]);
+  }
+  const [admin, inst1, inst2, stu1, stu2, stu3] = insertedUsers;
 
   // Courses
-  const [c1, c2, c3] = await Course.insertMany([
-    { title: "Web Development Basics", description: "HTML, CSS and JavaScript", published: true,  instructor: inst1._id },
-    { title: "Node.js Fundamentals",   description: "Backend with Node & Express", published: true, instructor: inst1._id },
-    { title: "Database Design",        description: "SQL and MongoDB (draft)", published: false, instructor: inst2._id },
-  ]);
+  const courseData = [
+    ["Web Development Basics", "HTML, CSS and JavaScript", true, inst1.id],
+    ["Node.js Fundamentals", "Backend with Node & Express", true, inst1.id],
+    ["Database Design", "SQL and PostgreSQL (draft)", false, inst2.id],
+  ];
+  const insertedCourses = [];
+  for (const [title, description, published, instructorId] of courseData) {
+    const { rows } = await pool.query(
+      "INSERT INTO courses (title, description, published, instructor_id) VALUES ($1, $2, $3, $4) RETURNING *",
+      [title, description, published, instructorId]
+    );
+    insertedCourses.push(rows[0]);
+  }
+  const [c1, c2, c3] = insertedCourses;
 
   // Lessons (position 1..n)
-  const mk = (course, titles) =>
-    titles.map((title, i) => ({ course: course._id, title, position: i + 1 }));
-
-  const lessons = await Lesson.insertMany([
+  const mk = (course, titles) => titles.map((title, i) => [course.id, title, i + 1]);
+  const lessonData = [
     ...mk(c1, ["Intro to HTML", "CSS Basics", "JavaScript Basics", "DOM Manipulation"]),
     ...mk(c2, ["What is Node.js", "Express Setup", "REST APIs"]),
-    ...mk(c3, ["ER Diagrams", "Normalization"]), // draft, 2 lessons only (<3 => publish blocked)
-  ]);
+    ...mk(c3, ["ER Diagrams", "Normalization"]),
+  ];
 
-  const c1Lessons = lessons
-    .filter((l) => l.course.equals(c1._id))
-    .sort((a, b) => a.position - b.position);
+  const c1Lessons = [];
+  for (const [courseId, title, position] of lessonData) {
+    const { rows } = await pool.query(
+      "INSERT INTO lessons (course_id, title, position) VALUES ($1, $2, $3) RETURNING *",
+      [courseId, title, position]
+    );
+    if (courseId === c1.id) c1Lessons.push(rows[0]);
+  }
 
   // Enrollments
-  await Enrollment.insertMany([
-    { user: stu1._id, course: c1._id },
-    { user: stu1._id, course: c2._id },
-    { user: stu2._id, course: c1._id },
-  ]);
+  for (const [userId, courseId] of [
+    [stu1.id, c1.id],
+    [stu1.id, c2.id],
+    [stu2.id, c1.id],
+  ]) {
+    await pool.query("INSERT INTO enrollments (user_id, course_id) VALUES ($1, $2)", [
+      userId,
+      courseId,
+    ]);
+  }
 
   // Progress: stu1 completed lessons 1 & 2 of c1
-  await LessonProgress.insertMany([
-    { user: stu1._id, lesson: c1Lessons[0]._id },
-    { user: stu1._id, lesson: c1Lessons[1]._id },
-  ]);
+  for (const lesson of [c1Lessons[0], c1Lessons[1]]) {
+    await pool.query("INSERT INTO lesson_progress (user_id, lesson_id) VALUES ($1, $2)", [
+      stu1.id,
+      lesson.id,
+    ]);
+  }
 
   console.log("Seed done");
   console.log(`All passwords: ${PASSWORD}`);
-  console.table([admin, inst1, inst2, stu1, stu2, stu3].map((u) => ({
-    role: u.role, email: u.email, _id: u._id.toString(),
-  })));
+  console.table(
+    [admin, inst1, inst2, stu1, stu2, stu3].map((u) => ({
+      role: u.role,
+      email: u.email,
+      _id: u.id,
+    }))
+  );
 
-  await mongoose.disconnect();
+  await pool.end();
 };
 
-seed().catch((err) => { console.error(err); process.exit(1); });
+seed().catch(async (err) => {
+  console.error(err);
+  await pool.end();
+  process.exit(1);
+});
