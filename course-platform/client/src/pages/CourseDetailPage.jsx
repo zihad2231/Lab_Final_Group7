@@ -7,6 +7,13 @@ import {
   updateLesson,
   deleteLesson,
 } from "../api/courses.api";
+import {
+  enrollInCourse,
+  fetchMyEnrollments,
+  openLesson,
+  completeLesson,
+  fetchCompletedLessons,
+} from "../api/enrollments.api";
 import { getErrorMessage } from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import LessonList from "../components/LessonList";
@@ -20,6 +27,11 @@ export default function CourseDetailPage() {
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
 
+  // F5/F6 (student): enrollment, progress and the lesson being read
+  const [enrollment, setEnrollment] = useState(null);
+  const [completedIds, setCompletedIds] = useState([]);
+  const [openedLesson, setOpenedLesson] = useState(null);
+
   // Add lesson form
   const [lessonTitle, setLessonTitle] = useState("");
   const [lessonPosition, setLessonPosition] = useState(1);
@@ -32,6 +44,12 @@ export default function CourseDetailPage() {
       const data = await fetchCourseById(id);
       setCourse(data);
       setLessonPosition((data.lessons?.length || 0) + 1);
+      if (user.role === "student") {
+        const mine = await fetchMyEnrollments();
+        const found = mine.find((e) => String(e.course) === String(data._id)) || null;
+        setEnrollment(found);
+        setCompletedIds(found ? await fetchCompletedLessons(data._id) : []);
+      }
     } catch (err) {
       setCourse(null);
       setError(getErrorMessage(err, "Failed to load course"));
@@ -106,6 +124,57 @@ export default function CourseDetailPage() {
     }
   };
 
+  const isStudent = user?.role === "student";
+
+  const handleEnroll = async () => {
+    setBusy(true);
+    setError("");
+    setFeedback("");
+    try {
+      await enrollInCourse(course._id);
+      setFeedback("Enrolled successfully! Start with lesson 1.");
+      await loadCourse();
+    } catch (err) {
+      setError(getErrorMessage(err, "Failed to enroll"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleOpenLesson = async (lesson) => {
+    setBusy(true);
+    setError("");
+    setFeedback("");
+    try {
+      setOpenedLesson(await openLesson(lesson._id));
+    } catch (err) {
+      setOpenedLesson(null);
+      setError(getErrorMessage(err, "Failed to open lesson"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCompleteLesson = async () => {
+    setBusy(true);
+    setError("");
+    setFeedback("");
+    try {
+      const result = await completeLesson(openedLesson.lesson._id);
+      setFeedback(
+        result.courseCompletedAt
+          ? "Lesson complete. Congratulations, you finished the whole course!"
+          : "Lesson marked as complete."
+      );
+      setOpenedLesson({ ...openedLesson, completed: true });
+      await loadCourse();
+    } catch (err) {
+      setError(getErrorMessage(err, "Failed to complete lesson"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleTogglePublish = async () => {
     if (!course) return;
     setBusy(true);
@@ -152,6 +221,22 @@ export default function CourseDetailPage() {
                   {course.lessonCount} lessons • {course.enrolledCount} enrolled
                 </span>
               </div>
+
+              {isStudent && !enrollment && course.published && (
+                <button
+                  type="button"
+                  className="btn btn-success"
+                  disabled={busy}
+                  onClick={handleEnroll}
+                >
+                  Enroll in Course
+                </button>
+              )}
+              {isStudent && enrollment && (
+                <span className={`badge ${enrollment.completed_at ? "badge-published" : "badge-draft"}`}>
+                  {enrollment.completed_at ? "Course completed" : "Enrolled"}
+                </span>
+              )}
 
               {isOwner && (
                 <button
@@ -209,11 +294,38 @@ export default function CourseDetailPage() {
             </div>
           )}
 
+          {isStudent && openedLesson && (
+            <div className="card stack">
+              <span className="muted">Lesson {openedLesson.lesson.position}</span>
+              <h2 style={{ margin: 0 }}>{openedLesson.lesson.title}</h2>
+              <div className="row">
+                {openedLesson.completed ? (
+                  <span className="badge badge-published">Completed</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-success"
+                    disabled={busy}
+                    onClick={handleCompleteLesson}
+                  >
+                    Mark as Complete
+                  </button>
+                )}
+                <button type="button" className="btn" onClick={() => setOpenedLesson(null)}>
+                  Close
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="card stack">
             <h3 style={{ margin: 0 }}>Lessons ({course.lessons?.length || 0})</h3>
             <LessonList
               lessons={course.lessons}
               canManage={Boolean(isOwner)}
+              isStudent={isStudent}
+              completedIds={completedIds}
+              onOpenLesson={handleOpenLesson}
               busy={busy}
               onUpdateLesson={handleUpdateLesson}
               onDeleteLesson={handleDeleteLesson}

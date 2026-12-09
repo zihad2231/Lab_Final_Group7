@@ -3,6 +3,9 @@ import { useState } from "react";
 export default function LessonList({
   lessons = [],
   canManage = false,
+  isStudent = false,
+  completedIds = [],
+  onOpenLesson,
   onUpdateLesson,
   onDeleteLesson,
   busy = false,
@@ -78,6 +81,22 @@ export default function LessonList({
                   <span className="lesson-pos">{lesson.position}</span>
                   <strong>{lesson.title}</strong>
                 </div>
+
+                {isStudent && (
+                  <div className="row">
+                    {completedIds.includes(String(lesson._id)) && (
+                      <span className="badge badge-published">Completed</span>
+                    )}
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={busy}
+                      onClick={() => onOpenLesson(lesson)}
+                    >
+                      Open
+                    </button>
+                  </div>
+                )}
 
                 {canManage && (
                   <div className="row">
