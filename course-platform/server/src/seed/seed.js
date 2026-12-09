@@ -21,6 +21,7 @@ const seed = async () => {
     ["Student One", "student1@example.com", hashed, "student"],
     ["Student Two", "student2@example.com", hashed, "student"],
     ["Student Three", "student3@example.com", hashed, "student"],
+    ["Student Four", "student4@example.com", hashed, "student"], // F5/F6 test student (no enrollments)
   ];
 
   const insertedUsers = [];
@@ -31,13 +32,15 @@ const seed = async () => {
     );
     insertedUsers.push(rows[0]);
   }
-  const [admin, inst1, inst2, stu1, stu2, stu3] = insertedUsers;
+  const [admin, inst1, inst2, stu1, stu2, stu3, stu4] = insertedUsers;
 
   // Courses
   const courseData = [
     ["Web Development Basics", "HTML, CSS and JavaScript", true, inst1.id],
     ["Node.js Fundamentals", "Backend with Node & Express", true, inst1.id],
     ["Database Design", "SQL and PostgreSQL (draft)", false, inst2.id],
+    ["React Fundamentals", "Components, state and hooks", true, inst2.id],
+    ["Python Basics", "Python programming essentials", true, inst2.id],
   ];
   const insertedCourses = [];
   for (const [title, description, published, instructorId] of courseData) {
@@ -47,7 +50,7 @@ const seed = async () => {
     );
     insertedCourses.push(rows[0]);
   }
-  const [c1, c2, c3] = insertedCourses;
+  const [c1, c2, c3, c4, c5] = insertedCourses;
 
   // Lessons (position 1..n)
   const mk = (course, titles) => titles.map((title, i) => [course.id, title, i + 1]);
@@ -55,6 +58,8 @@ const seed = async () => {
     ...mk(c1, ["Intro to HTML", "CSS Basics", "JavaScript Basics", "DOM Manipulation"]),
     ...mk(c2, ["What is Node.js", "Express Setup", "REST APIs"]),
     ...mk(c3, ["ER Diagrams", "Normalization"]),
+    ...mk(c4, ["React Components", "Managing State", "React Hooks"]),
+    ...mk(c5, ["Python Syntax", "Functions and Modules", "Working with Data"]),
   ];
 
   const c1Lessons = [];
@@ -89,7 +94,7 @@ const seed = async () => {
   console.log("Seed done");
   console.log(`All passwords: ${PASSWORD}`);
   console.table(
-    [admin, inst1, inst2, stu1, stu2, stu3].map((u) => ({
+    [admin, inst1, inst2, stu1, stu2, stu3, stu4].map((u) => ({
       role: u.role,
       email: u.email,
       _id: u.id,
