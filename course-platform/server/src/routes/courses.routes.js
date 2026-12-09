@@ -9,7 +9,11 @@ import {
   deleteCourse,
   togglePublishCourse,
 } from "../controllers/course.controller.js";
-import { getLessonsByCourse, createLesson } from "../controllers/lesson.controller.js";
+import {
+  getLessonsByCourse,
+  createLesson,
+  getCompletedLessons,
+} from "../controllers/lesson.controller.js";
 
 const router = Router();
 
@@ -22,6 +26,7 @@ router.patch("/:id/publish", auth, allowRoles("instructor"), togglePublishCourse
 
 // Nested course lessons routes (F3)
 router.get("/:courseId/lessons", auth, getLessonsByCourse);
+router.get("/:courseId/progress", auth, allowRoles("student"), getCompletedLessons);
 router.post("/:courseId/lessons", auth, allowRoles("instructor"), createLesson);
 
 export default router;

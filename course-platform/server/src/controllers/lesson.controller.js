@@ -1,4 +1,5 @@
 import * as lessonService from "../services/lesson.service.js";
+import * as progressService from "../services/progress.service.js";
 
 const handleError = (res, err) => {
   const status = err.status || 500;
@@ -38,6 +39,31 @@ export const deleteLesson = async (req, res) => {
   try {
     const result = await lessonService.deleteLesson(req.params.id, req.user._id);
     res.json(result);
+  } catch (err) {
+    handleError(res, err);
+  }
+};
+
+// ---- F6: lessons in order (student) ----
+export const openLesson = async (req, res) => {
+  try {
+    res.json(await progressService.openLesson(req.params.id, req.user));
+  } catch (err) {
+    handleError(res, err);
+  }
+};
+
+export const completeLesson = async (req, res) => {
+  try {
+    res.json(await progressService.completeLesson(req.params.id, req.user));
+  } catch (err) {
+    handleError(res, err);
+  }
+};
+
+export const getCompletedLessons = async (req, res) => {
+  try {
+    res.json(await progressService.listCompletedLessonIds(req.params.courseId, req.user));
   } catch (err) {
     handleError(res, err);
   }
